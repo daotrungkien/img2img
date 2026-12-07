@@ -1,0 +1,52 @@
+{
+  "name": "img2img",
+  "author": {
+    "name": "Dao Trung Kien",
+    "email": "daotrung.kien@gmail.com",
+    "url": "https://www.mica.edu.vn/perso/kiendt/"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/daotrungkien/img2img"
+  },
+  "homepage": "https://github.com/daotrungkien/img2img",
+  "version": "1.0.0",
+  "description": "Convert WebP, JPEG and PNG images from the command line.",
+  "type": "module",
+  "bin": {
+    "img2img": "dist/bin/img2img.js"
+  },
+  "files": [
+    "dist/",
+    "README.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.test.json --noEmit",
+    "start": "node dist/bin/img2img.js",
+    "test": "tsc -p tsconfig.test.json && node --test .test-dist/test/cli.test.js",
+    "prepare": "npm run build",
+    "prepack": "npm run build",
+    "prepublishOnly": "npm test"
+  },
+  "keywords": [
+    "cli",
+    "image",
+    "convert",
+    "webp",
+    "png",
+    "jpg"
+  ],
+  "license": "MIT",
+  "dependencies": {
+    "sharp": "^0.35.6"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "typescript": "~5.9.3"
+  }
+}

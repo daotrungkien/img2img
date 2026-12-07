@@ -1,0 +1,6 @@
+node_modules/
+*.tgz
+coverage/
+/PUBLISHING.local.md
+/dist/
+/.test-dist/
