@@ -9,8 +9,8 @@
     "type": "git",
     "url": "https://github.com/daotrungkien/img2img"
   },
-  "homepage": "https://github.com/daotrungkien/img2img",
-  "version": "1.0.0",
+  "homepage": "https://www.npmjs.com/package/img2img",
+  "version": "1.0.1",
   "description": "Convert WebP, JPEG and PNG images from the command line.",
   "type": "module",
   "bin": {
