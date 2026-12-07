@@ -55,7 +55,8 @@ img2img jpg2webp ./photos -r --jobs auto -o ./converted
 img2img webp2png photo.webp -o ./converted --overwrite
 ```
 
-Supported modes: `webp2png`, `webp2jpg`, `png2webp`, `png2jpg`, `jpg2webp`, `jpg2png`.
+Supported modes: `webp2png`, `webp2jpg`, `png2webp`, `png2jpg`, `jpg2webp`, `jpg2png`,
+`all2png`, `all2webp`, and `all2jpg`.
 `jpeg` is an alias for `jpg`. File extensions are case-insensitive.
 
 | Option | Description |
@@ -72,7 +73,9 @@ Supported modes: `webp2png`, `webp2jpg`, `png2webp`, `png2jpg`, `jpg2webp`, `jpg
 The output directory is created automatically. Source files are preserved.
 Existing output files are skipped unless `--overwrite` is specified.
 Files whose extensions do not match the selected source format are skipped during
-directory scans; passing such a file directly produces an error.
+directory scans; passing such a file directly produces an error. In `all2*` modes,
+WebP, JPEG, and PNG inputs are accepted, and images already in the target format
+are skipped.
 Symbolic links inside scanned directories are not followed. Duplicate source
 paths are processed only once.
 
@@ -92,6 +95,35 @@ directory instead. Use `--` before paths beginning with `-`.
 Exit codes: `0` on completion, including when existing output files are skipped;
 `1` if an error occurs or no matching images are found. If one image fails,
 processing continues with the remaining images.
+
+## Convert mixed image formats
+
+Use an `all2*` mode to convert mixed WebP, JPEG, and PNG inputs in one command:
+
+| Mode | Converted source formats | Skipped source format |
+| --- | --- | --- |
+| `all2png` | WebP, JPG/JPEG | PNG |
+| `all2webp` | PNG, JPG/JPEG | WebP |
+| `all2jpg` | PNG, WebP | JPG/JPEG |
+
+`all2jpeg` is also accepted as an alias for `all2jpg`. These modes support the
+same file, directory, recursion, output, quality, and concurrency options.
+
+```sh
+img2img all2png photo.webp portrait.jpg -o ./converted
+img2img all2webp ./photos -r --jobs auto -o ./converted
+img2img all2jpg ./photos -r -q 90 --background "#ffffff" -o ./converted
+```
+
+"All" refers to the supported input formats: WebP, JPG/JPEG, and PNG. Other file
+types are ignored during directory scans and produce an error when passed as
+explicit file arguments. Detection uses case-insensitive file extensions.
+Images already in the target format are counted as skipped and are not copied or
+re-encoded, even with `--overwrite`. A batch containing only such images succeeds.
+
+Output name collisions follow the same rules as other modes. For example,
+`photo.jpg` and `photo.webp` both map to `photo.png` in `all2png`: the first
+source is processed and the conflicting source is reported as an error.
 
 ## Parallel conversion
 

@@ -260,3 +260,127 @@ test('CLI validates job counts before writing output', async (t) => {
     0,
   );
 });
+
+test('all modes convert mixed supported formats and skip target-format inputs', async (t) => {
+  const dir = await fixture(t);
+  for (const target of ['png', 'webp', 'jpg']) {
+    const input = path.join(dir, target, 'input');
+    const output = path.join(dir, target, 'output');
+    await mkdir(path.join(input, 'nested'), { recursive: true });
+    for (const source of ['png', 'webp', 'jpg']) {
+      await image(path.join(input, 'nested', `source-${source}.${source}`));
+    }
+    await writeFile(path.join(input, 'notes.txt'), 'ignored');
+    const messages: string[] = [];
+    const logger = {
+      log: (message: string) => messages.push(message),
+      error() {},
+    };
+    assert.equal(
+      await main(
+        [`all2${target}`, input, '-r', '-j', 'auto', '-o', output],
+        logger,
+      ),
+      0,
+    );
+    assert.equal(messages.at(-1), 'Converted: 2, skipped: 1, failed: 0');
+    const files = await readdir(path.join(output, 'nested'));
+    assert.equal(files.length, 2);
+    for (const file of files) {
+      assert.equal(
+        (await sharp(path.join(output, 'nested', file)).metadata()).format,
+        target === 'jpg' ? 'jpeg' : target,
+      );
+    }
+  }
+});
+
+test('all modes accept multiple explicit files, aliases and uppercase extensions', async (t) => {
+  const dir = await fixture(t);
+  const first = path.join(dir, 'first.PNG');
+  const second = path.join(dir, 'second.WEBP');
+  await image(first);
+  await image(second);
+  const output = path.join(dir, 'output');
+  assert.equal(
+    await main(['ALL2JPEG', first, second, '-j', '2', '-o', output], silent),
+    0,
+  );
+  assert.deepEqual(await readdir(output), ['first.jpg', 'second.jpg']);
+  for (const file of ['first.jpg', 'second.jpg']) {
+    assert.equal(
+      (await sharp(path.join(output, file)).metadata()).format,
+      'jpeg',
+    );
+  }
+});
+
+test('all modes skip target files without copying or overwriting them', async (t) => {
+  const dir = await fixture(t);
+  const input = path.join(dir, 'keep.JPEG');
+  await image(input);
+  const original = await readFile(input);
+  const messages: string[] = [];
+  const logger = {
+    log: (message: string) => messages.push(message),
+    error() {},
+  };
+  assert.equal(
+    await main(
+      ['all2jpg', input, input, '-f', '-o', path.join(dir, 'output')],
+      logger,
+    ),
+    0,
+  );
+  assert.deepEqual(await readFile(input), original);
+  assert.deepEqual(await readdir(dir), ['keep.JPEG']);
+  assert.equal(messages.at(-1), 'Converted: 0, skipped: 1, failed: 0');
+});
+
+test('all modes report collisions, unsupported files and corrupt files while continuing', async (t) => {
+  const dir = await fixture(t);
+  const first = path.join(dir, 'same.jpg');
+  const collision = path.join(dir, 'same.webp');
+  const broken = path.join(dir, 'broken.jpg');
+  const unsupported = path.join(dir, 'notes.txt');
+  const valid = path.join(dir, 'valid.webp');
+  await image(first);
+  await image(collision);
+  await image(valid);
+  await writeFile(broken, 'invalid image');
+  await writeFile(unsupported, 'not an image');
+  const output = path.join(dir, 'output');
+  const messages: string[] = [];
+  const logger = {
+    log: (message: string) => messages.push(message),
+    error() {},
+  };
+  assert.equal(
+    await main(
+      [
+        'all2png',
+        first,
+        collision,
+        broken,
+        unsupported,
+        valid,
+        '-j',
+        '10',
+        '-o',
+        output,
+      ],
+      logger,
+    ),
+    1,
+  );
+  assert.equal(messages.at(-1), 'Converted: 2, skipped: 0, failed: 3');
+  assert.deepEqual(await readdir(output), ['same.png', 'valid.png']);
+  assert.equal(
+    (await sharp(path.join(output, 'same.png')).metadata()).format,
+    'png',
+  );
+  assert.equal(
+    (await sharp(path.join(output, 'valid.png')).metadata()).format,
+    'png',
+  );
+});

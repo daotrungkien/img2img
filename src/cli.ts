@@ -17,10 +17,13 @@ import { resolveJobs, runConcurrent } from './jobs.js';
 const normalize = (value: string) =>
   value.toLowerCase().replace(/^jpeg$/, 'jpg');
 const formatOf = (file: string) => normalize(path.extname(file).slice(1));
+const supportedFormats = new Set(['webp', 'jpg', 'png']);
 const help = `Usage: img2img <mode> <file-or-directory...> [options]
 
 Modes: webp2png, webp2jpg, png2webp, png2jpg, jpg2webp, jpg2png
+       all2png, all2webp, all2jpg
        jpeg is accepted as an alias for jpg.
+       all converts other supported formats (WebP, JPEG, PNG), skipping the target.
 
 Options:
   -o, --output <directory>  Output directory (default: current directory)
@@ -36,6 +39,7 @@ Examples:
   img2img webp2png photo.webp
   img2img png2jpg a.png b.png -o converted
   img2img jpg2webp ./photos -r -o ./converted
+  img2img all2png ./photos -r --jobs auto -o ./converted
 
 Use -- before paths beginning with a dash. Quote paths containing spaces.
 Existing files are skipped unless --overwrite is given. Source files are kept.
@@ -95,7 +99,7 @@ export async function main(
     }
 
     const [mode, ...inputs] = positionals;
-    const match = /^(webp|png|jpe?g)2(webp|png|jpe?g)$/i.exec(mode ?? '');
+    const match = /^(all|webp|png|jpe?g)2(webp|png|jpe?g)$/i.exec(mode ?? '');
     if (!match || normalize(match[1]) === normalize(match[2]))
       throw new Error(
         'Choose a conversion mode, e.g. webp2png. Run img2img --help.',
@@ -116,6 +120,7 @@ export async function main(
     const jobs: ConversionJob[] = [];
     const seen = new Set<string>();
     const destinations = new Set<string>();
+    const skippedTargets = new Set<string>();
     let errors = 0;
     let skipped = 0;
     let converted = 0;
@@ -126,7 +131,21 @@ export async function main(
     };
 
     async function add(file: string, relative: string): Promise<void> {
-      if (formatOf(file) !== source) return;
+      const format = formatOf(file);
+      if (source === 'all') {
+        if (!supportedFormats.has(format)) return;
+        if (format === target) {
+          const canonical = await realpath(file);
+          if (!skippedTargets.has(canonical)) {
+            skippedTargets.add(canonical);
+            skipped++;
+            io.log(`SKIP ${file} (already ${target})`);
+          }
+          return;
+        }
+      } else if (format !== source) {
+        return;
+      }
 
       const canonical = await realpath(file);
       if (seen.has(canonical)) return;
@@ -163,8 +182,13 @@ export async function main(
         const info = await stat(file);
         if (info.isDirectory()) await walk(file);
         else if (info.isFile()) {
-          if (formatOf(file) !== source)
+          if (source === 'all') {
+            if (!supportedFormats.has(formatOf(file))) {
+              throw new Error('Expected a WebP, JPEG, or PNG image.');
+            }
+          } else if (formatOf(file) !== source) {
             throw new Error(`Expected a ${source} image.`);
+          }
           await add(file, path.basename(file));
         } else throw new Error('Not a regular file or directory.');
       } catch (error) {
@@ -172,8 +196,12 @@ export async function main(
       }
     }
 
-    if (!jobs.length && !errors) {
-      io.error(`No ${source} images found.`);
+    if (!jobs.length && !errors && !skipped) {
+      io.error(
+        source === 'all'
+          ? 'No supported images found.'
+          : `No ${source} images found.`,
+      );
       return 1;
     }
 
